@@ -119,10 +119,13 @@ def stream_answer(
     return full_response, prompt_token_count
 
 
-def generate_answer(messages: list[dict[str, str]]) -> str:
+def generate_answer(
+    messages: list[dict[str, str]],
+    model: str = LLM_MODEL,
+) -> str:
     """Generate a complete answer from Ollama without terminal output."""
     response: Any = chat(
-        model=LLM_MODEL,
+        model=model,
         messages=messages,
         think=False,
         stream=False,

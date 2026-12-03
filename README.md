@@ -151,6 +151,40 @@ history, and does not require Ollama. To start its Streamlit interface:
 uv run streamlit run bot/chat_with_streamlit_gemini.py
 ```
 
+## Evaluate LLM answers
+
+`bot/evaluate.py` runs each non-empty question from
+`data/evals/questions_for_llm.jsonl` first without retrieval and then with
+Qdrant retrieval. Both runs use the same selected model. Choose either local
+Ollama or Gemini:
+
+```bash
+uv run python bot/evaluate.py --provider local
+uv run python bot/evaluate.py --provider gemini
+```
+
+Ollama must be running for `local`; set `GEMINI_API_KEY` for `gemini`. Both
+providers use the Gothic knowledge collection in Qdrant. The evaluator also
+loads `BAAI/bge-m3` to compare each generated answer with `expected_answer`
+using cosine similarity.
+
+The default output is
+`data/evals/questions_for_llm_qwen3.5_results.jsonl`; it does not overwrite the input.
+Use `--model`, `--input`, or `--output` to override the model or file paths.
+Each output record keeps its input fields and adds `answer_without_rag`,
+`similarity_without_rag`, `satisfactory_without_rag`, `answer_with_rag`,
+`similarity_with_rag`, and `satisfactory_with_rag`. Satisfaction is determined
+only by `must_contain`: every list entry must match, while `|` separates
+accepted alternatives. Matching ignores case and Polish diacritics and uses
+substring matching.
+
+To print the average similarity and the number and percentage of correct
+answers for both modes, run:
+
+```bash
+uv run python scripts/evaluation_stats.py
+```
+
 ## Development commands
 
 Run the test suite:

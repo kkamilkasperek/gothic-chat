@@ -16,7 +16,7 @@ from chat_with_retrieval import (
 from google import genai
 from google.genai import errors, types
 
-GEMINI_MODEL = "gemini-3.5-flash"
+GEMINI_MODEL = "gemini-3.5-flash-lite"
 GEMINI_API_KEY_ENV = "GEMINI_API_KEY"
 MAX_GENERATED_TOKENS = 2_048
 RETRY_DELAYS_SECONDS = (3, 5, 8)
@@ -64,13 +64,16 @@ def retry_delay(attempt: int) -> int | None:
     return RETRY_DELAYS_SECONDS[attempt]
 
 
-def generate_answer(messages: list[dict[str, str]]) -> str:
+def generate_answer(
+    messages: list[dict[str, str]],
+    model: str = GEMINI_MODEL,
+) -> str:
     """Generate a complete answer with Gemini without terminal output."""
     system_instruction, contents = build_gemini_contents(messages)
     for attempt in range(len(RETRY_DELAYS_SECONDS) + 1):
         try:
             response = get_client().models.generate_content(
-                model=GEMINI_MODEL,
+                model=model,
                 contents=contents,
                 config=types.GenerateContentConfig(
                     system_instruction=system_instruction,

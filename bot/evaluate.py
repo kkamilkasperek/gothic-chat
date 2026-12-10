@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import time
 import unicodedata
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
@@ -10,6 +11,7 @@ from typing import Protocol
 
 DEFAULT_INPUT = Path("data/evals/questions_for_llm.jsonl")
 DEFAULT_OUTPUT = Path("data/evals/questions_for_llm_results.jsonl")
+DEFAULT_GEMINI_RPM = 14.0
 BASE_SYSTEM_PROMPT = (
     "Jesteś pomocnym asystentem poświęconym wyłącznie serii gier Gothic. "
     "Na pytania spoza Gothic odpowiedz dokładnie: "
@@ -24,6 +26,28 @@ class EmbeddingModel(Protocol):
         sentences: list[str],
         normalize_embeddings: bool = False,
     ) -> Sequence[Sequence[float]]: ...
+
+
+@dataclass(slots=True)
+class RateLimiter:
+    """Enforce a minimum interval between consecutive API calls."""
+
+    min_interval_seconds: float
+    clock: Callable[[], float] = time.monotonic
+    sleep: Callable[[float], None] = time.sleep
+    _last_call: float | None = None
+
+    def wait(self) -> None:
+        """Sleep if needed so calls stay within the configured rate limit."""
+        if self.min_interval_seconds <= 0:
+            return
+        now = self.clock()
+        if self._last_call is not None:
+            remaining = self.min_interval_seconds - (now - self._last_call)
+            if remaining > 0:
+                self.sleep(remaining)
+                now = self.clock()
+        self._last_call = now
 
 
 @dataclass(slots=True)
@@ -140,9 +164,10 @@ def evaluate_questions(
     generate_answer: Callable[[list[dict[str, str]]], str],
     build_rag_prompt: Callable[[str, str], str],
     retrieve_context: Callable[[str], str],
+    retrieve_context_with_reranker: Callable[[str], str],
     embedding_model: EmbeddingModel,
 ) -> list[dict[str, object]]:
-    """Evaluate every question first without retrieval and then with retrieval."""
+    """Evaluate every question without retrieval, with retrieval, and with reranking."""
     baseline_answers: list[str] = []
     for index, item in enumerate(questions, start=1):
         print(f"[Bez RAG] {index}/{len(questions)}")
@@ -171,17 +196,36 @@ def evaluate_questions(
             )
         )
 
+    reranker_answers: list[str] = []
+    for index, item in enumerate(questions, start=1):
+        print(f"[Z retrievalem + reranker] {index}/{len(questions)}")
+        context = retrieve_context_with_reranker(item.question)
+        reranker_answers.append(
+            generate_answer(
+                [
+                    {"role": "system", "content": BASE_SYSTEM_PROMPT},
+                    {
+                        "role": "user",
+                        "content": build_rag_prompt(item.question, context),
+                    },
+                ]
+            )
+        )
+
     results: list[dict[str, object]] = []
-    for item, baseline_answer, retrieval_answer in zip(
+    for item, baseline_answer, retrieval_answer, reranker_answer in zip(
         questions,
         baseline_answers,
         retrieval_answers,
+        reranker_answers,
         strict=True,
     ):
-        baseline_similarity, retrieval_similarity = cosine_similarities(
-            [baseline_answer, retrieval_answer],
-            item.expected_answer,
-            embedding_model,
+        baseline_similarity, retrieval_similarity, reranker_similarity = (
+            cosine_similarities(
+                [baseline_answer, retrieval_answer, reranker_answer],
+                item.expected_answer,
+                embedding_model,
+            )
         )
         results.append(
             {
@@ -196,6 +240,12 @@ def evaluate_questions(
                 "similarity_with_rag": retrieval_similarity,
                 "satisfactory_with_rag": matches_must_contain(
                     retrieval_answer,
+                    item.must_contain,
+                ),
+                "answer_with_rag_reranker": reranker_answer,
+                "similarity_with_rag_reranker": reranker_similarity,
+                "satisfactory_with_rag_reranker": matches_must_contain(
+                    reranker_answer,
                     item.must_contain,
                 ),
             }
@@ -213,9 +263,21 @@ def main() -> None:
         help="Model backend: local Ollama or Gemini API.",
     )
     parser.add_argument("--model", help="Model name; defaults to the bot's model.")
+    parser.add_argument(
+        "--rpm",
+        type=float,
+        default=None,
+        help=(
+            "Max requests per minute (defaults to 14 for gemini Free Tier, "
+            "0 to disable; disabled by default for local)."
+        ),
+    )
     parser.add_argument("--input", type=Path, default=DEFAULT_INPUT)
     parser.add_argument("--output", type=Path, default=DEFAULT_OUTPUT)
     args = parser.parse_args()
+
+    if args.rpm is not None and args.rpm < 0:
+        parser.error("--rpm must be >= 0.")
 
     if args.input.resolve() == args.output.resolve():
         parser.error("Input and output paths must be different.")
@@ -228,14 +290,27 @@ def main() -> None:
         COLLECTION_NAME,
         EMBEDDING_MODEL,
         QDRANT_URL,
+        RERANKER_MODEL,
         build_user_prompt,
         get_device,
     )
     from chat_with_retrieval import (
         retrieve_context as retrieve_with_context,
     )
+    from chat_with_retrieval import (
+        retrieve_context_with_reranker as retrieve_with_reranker,
+    )
     from qdrant_client import QdrantClient
-    from sentence_transformers import SentenceTransformer
+    from sentence_transformers import CrossEncoder, SentenceTransformer
+
+    effective_rpm = (
+        args.rpm
+        if args.rpm is not None
+        else (DEFAULT_GEMINI_RPM if args.provider == "gemini" else 0.0)
+    )
+    rate_limiter = (
+        RateLimiter(60.0 / effective_rpm) if effective_rpm > 0 else None
+    )
 
     if args.provider == "local":
         from chat_with_retrieval import LLM_MODEL
@@ -244,6 +319,8 @@ def main() -> None:
         model_name = args.model or LLM_MODEL
 
         def generate_answer(messages: list[dict[str, str]]) -> str:
+            if rate_limiter is not None:
+                rate_limiter.wait()
             return ollama_answer(messages, model=model_name)
 
     else:
@@ -257,8 +334,20 @@ def main() -> None:
 
         model_name = args.model or GEMINI_MODEL
 
+        def log_rate_limit_wait(delay: float, attempt: int, limit: int) -> None:
+            print(
+                f"Limit API (429), czekam {delay:.1f}s (próba {attempt}/{limit})...",
+                flush=True,
+            )
+
         def generate_answer(messages: list[dict[str, str]]) -> str:
-            answer = gemini_answer(messages, model=model_name)
+            if rate_limiter is not None:
+                rate_limiter.wait()
+            answer = gemini_answer(
+                messages,
+                model=model_name,
+                on_rate_limit_wait=log_rate_limit_wait,
+            )
             if answer == TEMPORARY_ERROR_MESSAGE:
                 raise RuntimeError(
                     "Gemini did not return an answer after retrying; "
@@ -267,12 +356,22 @@ def main() -> None:
             return answer
 
     print(f"Provider: {args.provider}, model: {model_name}")
+    if rate_limiter is not None:
+        print(
+            f"Rate limit: {effective_rpm:g} RPM "
+            f"(min. odstęp {rate_limiter.min_interval_seconds:.2f}s)"
+        )
     print(f"Qdrant: {QDRANT_URL}, collection: {COLLECTION_NAME}")
     qdrant = QdrantClient(url=QDRANT_URL)
     try:
+        device = get_device()
         embedding_model = SentenceTransformer(
             EMBEDDING_MODEL,
-            device=get_device(),
+            device=device,
+        )
+        reranker_model = CrossEncoder(
+            RERANKER_MODEL,
+            device=device,
         )
         results = evaluate_questions(
             questions,
@@ -282,6 +381,12 @@ def main() -> None:
                 question,
                 qdrant,
                 embedding_model,
+            ),
+            lambda question: retrieve_with_reranker(
+                question,
+                qdrant,
+                embedding_model,
+                reranker_model,
             ),
             embedding_model,
         )

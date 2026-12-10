@@ -69,5 +69,34 @@
 {"question": "Podaj imiona dwóch nauczycieli z kolonii karnej, którzy mogą nauczyć bohatera skradania się", "expected_answer": "Bohatera mogą nauczyć skradania, Cavalorn i Klin", "must_contain": ["Cavalorn", "Klin"]}
 {"question": "Jaką plotkę może o bohaterze rozpuścić Canthar, gdy wyjdzie z więzienia w III rozdziale?", "expected_answer": "Canthar zaczyna mówić, że bohater jest byłym skazańcem z kolonii górniczej", "must_contain": ["skazańcem|skazaniec|więźniem|więzień"]}
 {"question": "Jaki miecz otrzymamy od Sary, jeżeli jej nie wrobimy w handel bronią z Onarem?", "expected_answer": "Otrzymamy od niej piracki kordelas", "must_contain": ["piracki", "kordelas"]}
+{"question": "Czy Pablo to straznik miejski, który przesiaduje w domu uciechy w dzielnicy portowej?", "expected_answer": "Nie, tym straznikiem jest Peck, a nie Pablo", "must_contain": ["Nie"]}
+{"question": "Jak nazywa się handlarz ryb w dzielnicy portowej?", "expected_answer": "Handlarz ryb z dzielnicy portowej w Khorinis nazywa się Halvor", "must_contain": ["Halvor"]}
+{"question": "Jak nazywa się alchemik z dzielnicy portowej?", "expected_answer": "Alchemikiem w dzielnicy portowej jest Ignaz", "must_contain": ["Ignaz"]}
+{"question": "Jak nazywa się opiekun owiec na farmie Onara?", "expected_answer": "Pasterzem na farmie Onara jest Pepe", "must_contain": ["Pepe"]}
+{"question": "Jak nazywa się najemnik, który miał pilnować owiec na farmie Onara", "expected_answer": "Tym najemnikiem, był Bullko", "must_contain": ["Bulko|Bullko"]}
+{"question": "Ile kosztuje zbroja cienia w Gothicu I?", "expected_answer": "W gothicu I zbroja cienia kosztuje 1200 bryłek rudy", "must_contain": ["1200|tysiąc dwieście"]}
+{"question": "Od kogo otrzymujemy zbroję straznika świątynnego?", "expected_answer": "Zbroję straznika świątynnego dostajemy od Gor na Totha", "must_contain": ["Toth|Totha"]}
+{"question": "Ile ochrony przed bronią posiada zbroja najemnika w Gothicu I?", "expected_answer": "Posiada ona 55 punktów obrony przed bronią", "must_contain": ["55|pięćdziesiąt pięć"]}
+{"question": "Kogo mozna wystawić w konkursie picia w gospodzie z Rukharem", "expected_answer": "Mozemy postawić na Randolpha", "must_contain": ["Randolph"]}
+{"question": "Jak nazywają się najemnicy, którzy zaatakowali farmę Akila (misja - Farmer w potrzebie)", "expected_answer": "Ci najemnicy to Alvares i Engardo", "must_contain": ["Alvares", "Engardo"]}
+{"question": "Kto dogląda produkcji wina w klasztorze w Gothicu 2?", "expected_answer": "Produkcją wina zajmuje się Gorax", "must_contain": ["Gorax"]}
+{"question": "Jak nazywa się arcymag, który pilnuje wejścia do pracowni Magów w podziemiach?", "expected_answer": "Ten mag nazywa się Talamon", "must_contain": ["Talamon"]}
+{"question": "Jak nazywa się najemnik z farmy Onara, który zleca nam zadanie w którym musimy zdobyć skórę czarnego trola?", "expected_answer": "To zadanie dostajemy od Raoula", "must_contain": ["Raoul"]}
+{"question": "Jak nazywa się zona Onara?", "expected_answer": "Zoną Onara jest Maria", "must_contain": ["Maria"]}
+{"question": "Jak nazywa się lodowy smok, który przebywa w miejscu był nowy obóz", "expected_answer": "Ten smok nazywa się Finkregh", "must_contain": ["Finkregh"]}
+{"question": "Kim był Lee przed trafieniem do kolonii karnej?", "expected_answer": "Był generałem królewskim", "must_contain": ["Generał"]}
+{"question": "Jakie imię ma pirat, który jest autorem trunku 'szybki śledź', który pozwala szybko biegać po jego wypiciu?", "expected_answer": "Ten pirat ma na imię Samuel", "must_contain": ["Samuel"]}
+{"question": "Jaka odpowiedź jest poprawna dla pytania: 'Kto jest odpowiedzalny za zło, które na nas spadło?' zadawane przez Quarhodrona", "expected_answer": "Kasta wojowników", "must_contain": ["Kasta", "Wojowników"]}
+{"question": "Jak nazywa się mag ognia, który po uratowaniu z jaskini ozywieńców da nam ognisty puchar?", "expected_answer": "Tym magiem jest Rakus", "must_contain": ["Rakus"]}
+{"question": "Które miasto w Gothicu 3 jako jedyne posiada dwie areny?", "expected_answer": "Tym miastem jest Faring", "must_contain": ["Faring"]}
+{"question": "Jak ma na imię szkodnik, który zajmuju chatę blisko najemników w Nowym Obozie, którego mozemy z niej wyrzucić?", "expected_answer": "Tym szkodnikiem jest Krzykacz", "must_contain": ["Krzykacz"]}
+{"question": "Jaki miecz dodaje +10 punktów procentowych do umiejętności posługiwania się oręzem jednoręcznym w Gothicu 2 Noc Kruka?", "expected_answer": "Ten miecz to miecz mistrzowski", "must_contain": ["miecz", "mistrzowski"]}
+{"question": "Jakie imię nosi kapitan piratów?", "expected_answer": "Kapitanem piratów jest Greg?", "must_contain": ["Greg"]}
+{"question": "Broń z wyrytą literą 'F' uzywana przez bandytów to?", "expected_answer": "Jest to pałasz bandytów", "must_contain": ["pałasz", "bandytów"]}
+{"question": "Ile broni typu kusza występuje w pierwszej części Gothica?", "expected_answer": "W gothicu 1 są 4 kusze", "must_contain": ["4|cztery"]}
+{"question": "Jak nazywa się miecz Kruka w pierszej części Gothica?", "expected_answer": "Ten miecz nazywa się Prawo Kruka", "must_contain": ["Prawo", "Kruka"]}
+{"question": "Jak nazywa się najsilniejsza broń jednoręczna w pierwszej części Gothica?", "expected_answer": "Najsilniejsza broń jednoręczna w gothicu I to miecz Blizny", "must_contain": ["miecz", "blizny"]}
+{"question": "Jak nazywa się statek paladynów, który cumuje w porcie w Khorinis?", "expected_answer": "Statek nazywa się Esmeralda", "must_contain": ["Esmeralda"]}
+{"question": "Jak nazywa się rybak będący w porcie, nieopodal statku paladynów", "expected_answer": "Ten rybak to Farim", "must_contain": ["Farim"]}
 {"question": "", "expected_answer": "", "must_contain": []}
 {"question": "", "expected_answer": "", "must_contain": []}

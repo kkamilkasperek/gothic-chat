@@ -4,13 +4,16 @@ from typing import Any
 
 from ollama import chat
 from qdrant_client import QdrantClient
-from sentence_transformers import SentenceTransformer
+from sentence_transformers import CrossEncoder, SentenceTransformer
 
 LLM_MODEL = "qwen3.5:4b"
 EMBEDDING_MODEL = "BAAI/bge-m3"
+RERANKER_MODEL = "BAAI/bge-reranker-v2-m3"
 QDRANT_URL = os.getenv("QDRANT_URL", "http://localhost:6333")
 COLLECTION_NAME = os.getenv("QDRANT_COLLECTION", "gothicpedia")
 RETRIEVAL_LIMIT = 10
+RERANKER_CANDIDATE_LIMIT = 40
+RERANKER_TOP_K = 8
 MODEL_CONTEXT_WINDOW = 8_192
 MAX_RETRIEVED_CONTEXT_CHARS = 12_000
 MAX_HISTORY_MESSAGES = 6
@@ -59,6 +62,55 @@ def retrieve_context(
     return "\n\n".join(context_parts)[:MAX_RETRIEVED_CONTEXT_CHARS]
 
 
+def retrieve_context_with_reranker(
+    query: str,
+    qdrant: QdrantClient,
+    embedding_model: SentenceTransformer,
+    reranker_model: CrossEncoder,
+    *,
+    candidate_limit: int = RERANKER_CANDIDATE_LIMIT,
+    top_k: int = RERANKER_TOP_K,
+) -> str:
+    """Retrieve candidate chunks, rerank with a cross-encoder, and format them."""
+    query_vector = embedding_model.encode(query, normalize_embeddings=True)
+    response = qdrant.query_points(
+        collection_name=COLLECTION_NAME,
+        query=query_vector.tolist(),
+        limit=candidate_limit,
+    )
+
+    candidates: list[tuple[str, str, str]] = []
+    for result in response.points:
+        payload = result.payload or {}
+        text = str(payload.get("text", "")).strip()
+        if not text:
+            continue
+
+        title = str(payload.get("title", "Nieznany artykuł"))
+        section = str(payload.get("section", "Nieznana sekcja"))
+        candidates.append((title, section, text))
+
+    if not candidates:
+        return ""
+
+    ranks = reranker_model.rank(
+        query,
+        [text for _, _, text in candidates],
+        top_k=top_k,
+    )
+
+    context_parts: list[str] = []
+    for index, item in enumerate(ranks, start=1):
+        corpus_id = int(item["corpus_id"])
+        score = float(item["score"])
+        title, section, text = candidates[corpus_id]
+        context_parts.append(
+            f"[{index}] {title} — {section} (trafność: {score:.4f})\n{text}"
+        )
+
+    return "\n\n".join(context_parts)[:MAX_RETRIEVED_CONTEXT_CHARS]
+
+
 def limit_history(messages: list[dict[str, str]]) -> list[dict[str, str]]:
     """Keep recent conversation messages within the model's prompt budget."""
     system_messages = messages[:1] if messages and messages[0]["role"] == "system" else []
@@ -85,7 +137,7 @@ def build_user_prompt(question: str, context: str) -> str:
         "Odpowiadaj bezpośrednio i zwięźle. Nie wspominaj o kontekście, bazie wiedzy, "
         "retrievalu ani sposobie znalezienia informacji. Nie dodawaj wstępu. "
         "Zacznij od odpowiedzi na pytanie. "
-        "Jeśli kontekst nie zawiera odpowiedzi, powiedz wprost, że nie wiesz. "
+        "Jeśli kontekst nie zawiera odpowiedzi i nie da się jej wywnioskować, powiedz wprost: Nie wiem. "
         "Nie wymyślaj faktów.\n\n"
         f"KONTEKST:\n{context}\n\n"
         f"PYTANIE:\n{question}"

@@ -7,7 +7,7 @@ RESULTS_FILE = (
     Path(__file__).resolve().parents[1]
     / "data"
     / "evals"
-    / "questions_for_llm_qwen3.5_results.jsonl"
+    / "questions_for_llm_gemini_results.jsonl"
 )
 
 
@@ -104,6 +104,16 @@ def main() -> None:
             "satisfactory_with_rag",
         ),
     )
+    if "similarity_with_rag_reranker" in records[0]:
+        print()
+        print_stats(
+            "Z RAG + reranker",
+            calculate_stats(
+                records,
+                "similarity_with_rag_reranker",
+                "satisfactory_with_rag_reranker",
+            ),
+        )
 
 
 if __name__ == "__main__":

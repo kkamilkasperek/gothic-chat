@@ -1,17 +1,33 @@
+from __future__ import annotations
+
 import os
 from collections.abc import Iterable
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from ollama import chat
 from qdrant_client import QdrantClient
+from qdrant_client.models import (
+    Fusion,
+    FusionQuery,
+    Prefetch,
+    SparseVector,
+)
 from sentence_transformers import CrossEncoder, SentenceTransformer
+
+if TYPE_CHECKING:
+    from FlagEmbedding import BGEM3FlagModel
 
 LLM_MODEL = "qwen3.5:4b"
 EMBEDDING_MODEL = "BAAI/bge-m3"
 RERANKER_MODEL = "BAAI/bge-reranker-v2-m3"
 QDRANT_URL = os.getenv("QDRANT_URL", "http://localhost:6333")
 COLLECTION_NAME = os.getenv("QDRANT_COLLECTION", "gothicpedia")
+HYBRID_COLLECTION_NAME = os.getenv(
+    "QDRANT_HYBRID_COLLECTION",
+    "gothicpedia_hybrid",
+)
 RETRIEVAL_LIMIT = 10
+HYBRID_CANDIDATE_LIMIT = 40
 RERANKER_CANDIDATE_LIMIT = 40
 RERANKER_TOP_K = 8
 MODEL_CONTEXT_WINDOW = 8_192
@@ -44,6 +60,67 @@ def retrieve_context(
         collection_name=COLLECTION_NAME,
         query=query_vector.tolist(),
         limit=RETRIEVAL_LIMIT,
+    )
+
+    context_parts: list[str] = []
+    for index, result in enumerate(response.points, start=1):
+        payload = result.payload or {}
+        text = str(payload.get("text", "")).strip()
+        if not text:
+            continue
+
+        title = str(payload.get("title", "Nieznany artykuł"))
+        section = str(payload.get("section", "Nieznana sekcja"))
+        context_parts.append(
+            f"[{index}] {title} — {section} (trafność: {result.score:.4f})\n{text}"
+        )
+
+    return "\n\n".join(context_parts)[:MAX_RETRIEVED_CONTEXT_CHARS]
+
+
+def retrieve_context_dense_sparse(
+    query: str,
+    qdrant: QdrantClient,
+    embedding_model: BGEM3FlagModel,
+    *,
+    limit: int = RETRIEVAL_LIMIT,
+    candidate_limit: int = HYBRID_CANDIDATE_LIMIT,
+) -> str:
+    """Retrieve dense and sparse candidates, fuse them with RRF, and format them."""
+    embeddings: dict[str, Any] = embedding_model.encode(
+        query,
+        return_dense=True,
+        return_sparse=True,
+        return_colbert_vecs=False,
+    )
+    dense_embedding = embeddings["dense_vecs"]
+    sparse_embedding = embeddings["lexical_weights"]
+    if dense_embedding is None or sparse_embedding is None:
+        raise RuntimeError("BGE-M3 did not return both dense and sparse query vectors.")
+
+    sparse_items = sorted(
+        (int(token_id), float(weight))
+        for token_id, weight in sparse_embedding.items()
+    )
+    response = qdrant.query_points(
+        collection_name=HYBRID_COLLECTION_NAME,
+        prefetch=[
+            Prefetch(
+                query=dense_embedding.tolist(),
+                using="dense",
+                limit=candidate_limit,
+            ),
+            Prefetch(
+                query=SparseVector(
+                    indices=[token_id for token_id, _ in sparse_items],
+                    values=[weight for _, weight in sparse_items],
+                ),
+                using="sparse",
+                limit=candidate_limit,
+            ),
+        ],
+        query=FusionQuery(fusion=Fusion.RRF),
+        limit=limit,
     )
 
     context_parts: list[str] = []

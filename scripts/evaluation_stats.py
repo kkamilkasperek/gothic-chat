@@ -1,14 +1,8 @@
+import argparse
 import json
 import math
 from dataclasses import dataclass
 from pathlib import Path
-
-RESULTS_FILE = (
-    Path(__file__).resolve().parents[1]
-    / "data"
-    / "evals"
-    / "questions_for_llm_gemini_results.jsonl"
-)
 
 
 @dataclass(slots=True)
@@ -85,7 +79,15 @@ def print_stats(label: str, stats: EvaluationStats) -> None:
 
 
 def main() -> None:
-    records = load_results(RESULTS_FILE)
+    parser = argparse.ArgumentParser()
+    parser.add_argument(
+        "results_file",
+        type=Path,
+        help="Path to the evaluation results JSONL file.",
+    )
+    args = parser.parse_args()
+
+    records = load_results(args.results_file)
     print(f"Statystyki ewaluacji ({len(records)} pytań)\n")
     print_stats(
         "Bez RAG",

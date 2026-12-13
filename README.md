@@ -85,6 +85,18 @@ This command:
 recreating it. Running it again is therefore a full rebuild, not an incremental
 update.
 
+To also create a separate collection containing both dense and sparse BGE-M3
+vectors, run:
+
+```bash
+uv run python scripts/embed_and_store_hybrid.py
+```
+
+This script creates or recreates `gothicpedia_hybrid`. It stores each chunk's
+1024-dimensional dense vector and sparse lexical weights alongside the same
+text metadata. It does not modify the dense-only `gothicpedia` collection.
+Running it again rebuilds `gothicpedia_hybrid` from scratch.
+
 The complete database initialization is:
 
 ```bash
@@ -94,6 +106,7 @@ docker run --name gothic-qdrant -p 6333:6333 \
   -v "$(pwd)/qdrant_storage:/qdrant/storage" qdrant/qdrant
 uv run python scripts/fetch_and_parse.py
 uv run python scripts/embed_and_store.py
+uv run python scripts/embed_and_store_hybrid.py
 ```
 
 If `gothic-qdrant` already exists, use `docker start gothic-qdrant` instead of
@@ -178,6 +191,19 @@ only by `must_contain`: every list entry must match, while `|` separates
 accepted alternatives. Matching ignores case and Polish diacritics and uses
 substring matching.
 
+To evaluate the hybrid BGE-M3 collection with dense+sparse RRF retrieval, use
+the dedicated evaluator:
+
+```bash
+uv run python -m bot.evaluate_hybrid --provider local
+uv run python -m bot.evaluate_hybrid --provider gemini
+```
+
+It compares answers without RAG against answers with dense+sparse RAG only,
+using the same input dataset and answer metrics. Its default output is
+`data/evals/questions_for_llm_hybrid_results.jsonl`; use `--input`, `--output`,
+or `--model` to override the defaults.
+
 To print the average similarity and the number and percentage of correct
 answers for both modes, run:
 
@@ -208,6 +234,7 @@ uv run ruff check .
 | `scripts/parser.py` | Converts MediaWiki markup into structured data |
 | `scripts/chunker.py` | Splits parsed articles into embedding-sized chunks |
 | `scripts/embed_and_store.py` | Embeds chunks and uploads them to Qdrant |
+| `scripts/embed_and_store_hybrid.py` | Embeds chunks as dense and sparse vectors and uploads them to Qdrant |
 | `bot/test_llm.py` | Optional Ollama terminal chat without retrieval |
 | `bot/chat_with_retrieval.py` | Ollama terminal chat with Qdrant retrieval |
 | `bot/chat_with_streamlit.py` | Streamlit web chat with Qdrant retrieval |

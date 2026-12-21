@@ -7,6 +7,66 @@ embeddings, and stores the resulting vectors in Qdrant. The repository also
 contains optional chat examples powered by either a local Ollama model or the
 Gemini API.
 
+## Architecture
+
+The project has two separate stages: a script-based knowledge-base
+preparation pipeline and a chat application that uses the resulting Qdrant
+collection. There is no separate API server for chat; the terminal or
+Streamlit interface connects directly to Qdrant and the selected model
+provider.
+
+### Knowledge-base preparation
+
+`scripts/fetch_and_parse.py` retrieves the article list and MediaWiki content
+from the Gothic Wiki API. `scripts/parser.py` converts each article into
+structured data, including its title, infobox, categories, languages,
+sections, and subsections. Each parsed article is written as a JSON file to
+`data/parsed_json/`. Next, `scripts/embed_and_store.py` uses the
+`process_article` function from `scripts/chunker.py` to create chunks with
+metadata (such as the article title and section), while respecting the
+model's token limit. `BAAI/bge-m3` encodes each chunk as a vector, which is
+stored in the `gothicpedia` Qdrant collection together with the text and
+metadata.
+
+```mermaid
+flowchart LR
+    A[Gothic Wiki API] --> B[fetch_and_parse.py]
+    B --> C[parser.py]
+    C --> D[data/parsed_json/*.json]
+    D --> E[chunker.py: chunks and metadata]
+    E --> F[BAAI/bge-m3: dense vectors]
+    F --> G[(Qdrant: gothicpedia)]
+```
+
+The optional `scripts/embed_and_store_hybrid.py` processes the same articles
+and chunks, but stores both dense and sparse vectors in the separate
+`gothicpedia_hybrid` collection. Both scripts recreate their respective
+collection, so running either one again rebuilds that collection from
+scratch.
+
+### Runtime architecture
+
+In terminal or Streamlit mode, the application loads the embedding model
+and a Qdrant client. For each question, the model creates a query vector and
+Qdrant retrieves matching chunks. The application adds their text to the
+LLM instructions and sends the prompt, together with the conversation
+history, to Ollama or Gemini. The response is returned to the user through
+the selected interface. The standard chat uses the `gothicpedia` collection
+with dense search; the code also includes a dense+sparse retrieval variant
+with RRF fusion for the hybrid collection.
+
+```mermaid
+flowchart LR
+    U[User] --> I[Terminal or Streamlit]
+    I --> Q[Question and conversation history]
+    Q --> E[BAAI/bge-m3: query vector]
+    E --> R[(Qdrant: chunk retrieval)]
+    R --> C[Context: chunk text and metadata]
+    C --> P[Prompt with question and history]
+    P --> L[Local Ollama or Gemini API]
+    L --> I
+```
+
 ## Requirements
 
 - Python 3.12 or newer

@@ -217,7 +217,7 @@ export GEMINI_API_KEY="your-api-key"
 uv run python bot/chat_with_retrieval_gemini.py
 ```
 
-The Gemini variant uses `gemini-3.5-flash`, keeps the complete conversation
+The Gemini variant uses `gemini-3.5-flash-lite`, keeps the complete conversation
 history, and does not require Ollama. To start its Streamlit interface:
 
 ```bash
@@ -228,7 +228,7 @@ uv run streamlit run bot/chat_with_streamlit_gemini.py
 
 `bot/evaluate.py` runs each non-empty question from
 `data/evals/questions_for_llm.jsonl` first without retrieval and then with
-Qdrant retrieval. Both runs use the same selected model. Choose either local
+Qdrant retrieval and third configuration RAG + reranker. All runs use the same selected model. Choose either local
 Ollama or Gemini:
 
 ```bash
@@ -241,9 +241,7 @@ providers use the Gothic knowledge collection in Qdrant. The evaluator also
 loads `BAAI/bge-m3` to compare each generated answer with `expected_answer`
 using cosine similarity.
 
-The default output is
-`data/evals/questions_for_llm_qwen3.5_results.jsonl`; it does not overwrite the input.
-Use `--model`, `--input`, or `--output` to override the model or file paths.
+Use `--model`, `--input`, or `--output` to set the model or file paths.
 Each output record keeps its input fields and adds `answer_without_rag`,
 `similarity_without_rag`, `satisfactory_without_rag`, `answer_with_rag`,
 `similarity_with_rag`, and `satisfactory_with_rag`. Satisfaction is determined
@@ -300,5 +298,7 @@ uv run ruff check .
 | `bot/chat_with_streamlit.py` | Streamlit web chat with Qdrant retrieval |
 | `bot/chat_with_retrieval_gemini.py` | Gemini terminal chat with Qdrant retrieval |
 | `bot/chat_with_streamlit_gemini.py` | Gemini Streamlit web chat with Qdrant retrieval |
-| `tests/` | Parser tests |
+| `bot/evaluate.py` | Evaluate the performance on test questions |
+| `bot/evaluate_hybrid.py` | Evaluate the performance on test questions with hybrid RAG (dense + sparse) |
+| `tests/` | Unit tests |
 | `data/parsed_json/` | Generated parsed articles |
